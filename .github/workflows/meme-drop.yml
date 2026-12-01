@@ -16,28 +16,24 @@ jobs:
           python3 - <<'EOF'
           import json
           import os
-          import random
           import urllib.request
 
           webhook_url = os.environ["WEBHOOK_URL"]
           req = urllib.request.Request(
-              "https://www.reddit.com/r/memes/hot.json?limit=25",
+              "https://meme-api.com/gimme",
               headers={"User-Agent": "DiscordMemePoster/1.0"},
           )
           with urllib.request.urlopen(req, timeout=15) as resp:
               data = json.loads(resp.read().decode("utf-8"))
 
-          posts = []
-          for child in data.get("data", {}).get("children", []):
-              d = child.get("data", {})
-              url = d.get("url", "")
-              if not d.get("over_18") and url.lower().endswith((".jpg", ".jpeg", ".png", ".gif")):
-                  posts.append((d.get("title", "Meme")[:250], url))
+          if data.get("nsfw"):
+              raise RuntimeError("Fetched NSFW meme; retrying or skipping")
 
-          if not posts:
-              raise RuntimeError("No suitable image meme found")
+          title = str(data.get("title", "Meme"))[:250]
+          image_url = data.get("url", "")
+          if not image_url:
+              raise RuntimeError("No meme URL returned")
 
-          title, image_url = random.choice(posts)
           payload = json.dumps({
               "content": f"**{title}**\n{image_url}"
           }).encode("utf-8")
