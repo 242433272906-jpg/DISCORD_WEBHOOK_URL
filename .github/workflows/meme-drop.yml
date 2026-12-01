@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "0 */6 * * *"
   workflow_dispatch:
+    inputs:
+      subreddit:
+        description: "Optional subreddit name (leave blank for random)"
+        required: false
+        default: ""
 
 jobs:
   post-meme:
@@ -12,6 +17,7 @@ jobs:
       - name: Fetch and post meme to Discord webhook
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SUBREDDIT: ${{ inputs.subreddit }}
         run: |
           python3 - <<'EOF'
           import json
@@ -19,15 +25,23 @@ jobs:
           import urllib.request
 
           webhook_url = os.environ["WEBHOOK_URL"]
+          subreddit = os.environ.get("SUBREDDIT", "").strip()
+
+          url = (
+              f"https://meme-api.com/gimme/{subreddit}"
+              if subreddit
+              else "https://meme-api.com/gimme"
+          )
+
           req = urllib.request.Request(
-              "https://meme-api.com/gimme",
+              url,
               headers={"User-Agent": "DiscordMemePoster/1.0"},
           )
           with urllib.request.urlopen(req, timeout=15) as resp:
               data = json.loads(resp.read().decode("utf-8"))
 
           if data.get("nsfw"):
-              raise RuntimeError("Fetched NSFW meme; retrying or skipping")
+              raise RuntimeError("Fetched NSFW meme; skipping")
 
           title = str(data.get("title", "Meme"))[:250]
           image_url = data.get("url", "")
